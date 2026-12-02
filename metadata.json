@@ -1,0 +1,6 @@
+{
+  "name": "Capaian Bulanan",
+  "description": "Dashboard capaian dan hasil analisa kinerja per bulan yang terhubung dengan Google Spreadsheet dan mendukung pembaruan berkala.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
