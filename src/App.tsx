@@ -13,7 +13,6 @@ import {
   Pencil,
   Plus,
   RefreshCw,
-  Settings2,
   Smile,
   Table2,
   Users,
@@ -29,7 +28,6 @@ import { NoteModal } from './components/NoteModal';
 import { PendapatanIuranView } from './components/PendapatanIuranView';
 import { Sparkline } from './components/Sparkline';
 import { SpreadsheetViewer } from './components/SpreadsheetViewer';
-import { SyncSettingsView } from './components/SyncSettingsView';
 import type {
   MonthlyAggregate,
   MonthlyNote,
@@ -55,7 +53,7 @@ const DEFAULT_CONFIG: SheetConfig = {
 
 const CONFIG_STORAGE_KEY = 'capaian_bulanan_config_v2';
 
-type ActiveTab = 'overview' | 'iuran' | 'table' | 'spreadsheet' | 'settings';
+type ActiveTab = 'overview' | 'iuran' | 'table' | 'spreadsheet';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -301,16 +299,6 @@ export default function App() {
     };
   }, [monthlyAggregates, selectedMonthKey]);
 
-  const handleSaveConfig = (next: SheetConfig) => {
-    setConfig(next);
-    try {
-      localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore
-    }
-    syncGoogleSheet(next);
-  };
-
   const handleSaveNote = async (payload: {
     bulanKey: string;
     catatanAnalisa: string;
@@ -374,7 +362,6 @@ export default function App() {
     { id: 'iuran', label: 'Pendapatan Iuran', Icon: Wallet },
     { id: 'table', label: 'Data Petugas', Icon: Table2 },
     { id: 'spreadsheet', label: 'Data Spreadsheet', Icon: FileSpreadsheet },
-    { id: 'settings', label: 'Sumber & Sinkronisasi', Icon: Settings2 },
   ];
 
   const pageTitle =
@@ -384,9 +371,7 @@ export default function App() {
         ? 'Pendapatan Iuran'
         : activeTab === 'table'
           ? 'Rincian Data Petugas'
-          : activeTab === 'spreadsheet'
-            ? 'Tampilan Data Spreadsheet'
-            : 'Sumber Data & Sinkronisasi';
+          : 'Tampilan Data Spreadsheet';
 
   return (
     <div className="min-h-screen flex bg-[#f4f6f9] text-slate-900">
@@ -543,7 +528,7 @@ export default function App() {
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1380px] w-full mx-auto space-y-6">
-          {syncError && allOfficerRows.length > 0 && activeTab !== 'settings' && (
+          {syncError && allOfficerRows.length > 0 && (
             <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-amber-900">
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
@@ -551,34 +536,15 @@ export default function App() {
               </div>
               <button
                 type="button"
-                onClick={() => setActiveTab('settings')}
+                onClick={() => syncGoogleSheet(config)}
                 className="font-medium text-amber-900 underline underline-offset-2 whitespace-nowrap self-start sm:self-auto"
               >
-                Periksa Pengaturan
+                Coba Lagi
               </button>
             </div>
           )}
 
-          {activeTab === 'settings' ? (
-            <motion.div
-              key="settings"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.16, ease: 'easeOut' }}
-            >
-              <SyncSettingsView
-                config={config}
-                rowCount={allOfficerRows.length}
-                monthCount={monthlyAggregates.length}
-                syncError={syncError}
-                lastSyncedAt={lastSyncedAt}
-                isSyncing={isSyncing}
-                onSaveConfig={handleSaveConfig}
-                onSyncNow={() => syncGoogleSheet(config)}
-                onOpenImport={() => setImportModalOpen(true)}
-              />
-            </motion.div>
-          ) : activeTab === 'spreadsheet' ? (
+          {activeTab === 'spreadsheet' ? (
             <motion.div
               key="spreadsheet"
               initial={{ opacity: 0, y: 4 }}
