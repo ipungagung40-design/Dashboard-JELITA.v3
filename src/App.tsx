@@ -28,6 +28,7 @@ import { MonthlyChart } from './components/MonthlyChart';
 import { NoteModal } from './components/NoteModal';
 import { PendapatanIuranView } from './components/PendapatanIuranView';
 import { Sparkline } from './components/Sparkline';
+import { SpreadsheetViewer } from './components/SpreadsheetViewer';
 import { SyncSettingsView } from './components/SyncSettingsView';
 import type {
   MonthlyAggregate,
@@ -54,7 +55,7 @@ const DEFAULT_CONFIG: SheetConfig = {
 
 const CONFIG_STORAGE_KEY = 'capaian_bulanan_config_v2';
 
-type ActiveTab = 'overview' | 'iuran' | 'table' | 'settings';
+type ActiveTab = 'overview' | 'iuran' | 'table' | 'spreadsheet' | 'settings';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -372,6 +373,7 @@ export default function App() {
     { id: 'overview', label: 'Ringkasan & Analisa', Icon: LayoutDashboard },
     { id: 'iuran', label: 'Pendapatan Iuran', Icon: Wallet },
     { id: 'table', label: 'Data Petugas', Icon: Table2 },
+    { id: 'spreadsheet', label: 'Data Spreadsheet', Icon: FileSpreadsheet },
     { id: 'settings', label: 'Sumber & Sinkronisasi', Icon: Settings2 },
   ];
 
@@ -382,7 +384,9 @@ export default function App() {
         ? 'Pendapatan Iuran'
         : activeTab === 'table'
           ? 'Rincian Data Petugas'
-          : 'Sumber Data & Sinkronisasi';
+          : activeTab === 'spreadsheet'
+            ? 'Tampilan Data Spreadsheet'
+            : 'Sumber Data & Sinkronisasi';
 
   return (
     <div className="min-h-screen flex bg-[#f4f6f9] text-slate-900">
@@ -572,6 +576,20 @@ export default function App() {
                 onSaveConfig={handleSaveConfig}
                 onSyncNow={() => syncGoogleSheet(config)}
                 onOpenImport={() => setImportModalOpen(true)}
+              />
+            </motion.div>
+          ) : activeTab === 'spreadsheet' ? (
+            <motion.div
+              key="spreadsheet"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.16, ease: 'easeOut' }}
+            >
+              <SpreadsheetViewer
+                spreadsheetId={config.spreadsheetId}
+                spreadsheetUrl={config.spreadsheetUrl}
+                initialSheetName={config.sheetName}
+                initialRawSheet={rawSheet}
               />
             </motion.div>
           ) : isInitialLoading ? (

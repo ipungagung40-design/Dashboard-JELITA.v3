@@ -201,9 +201,69 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '5mb' }));
 
+  const tabsCache = new Map<string, { tabs: Array<{ name: string; gid: string }>; cachedAt: number }>();
+
+  app.get('/api/sheets/tabs', async (req: Request, res: Response) => {
+    const rawId = String(req.query.spreadsheetId || '1H0uxbH8DZTm0qSAiOpkTxY-OgwInF3RrR9wtZNPn_ds').trim();
+    const spreadsheetId = rawId.replace(/[^a-zA-Z0-9-_]/g, '');
+
+    if (!spreadsheetId) {
+      res.status(400).json({ ok: false, tabs: [] });
+      return;
+    }
+
+    const cached = tabsCache.get(spreadsheetId);
+    if (cached && Date.now() - cached.cachedAt < 5 * 60 * 1000) {
+      res.json({ ok: true, tabs: cached.tabs });
+      return;
+    }
+
+    const defaultTabsForKnownSheet =
+      spreadsheetId === '1H0uxbH8DZTm0qSAiOpkTxY-OgwInF3RrR9wtZNPn_ds'
+        ? [
+            { name: 'Bulanan', gid: '0' },
+            { name: 'Mingguan', gid: '1344782849' },
+            { name: 'Harian', gid: '1227811282' },
+            { name: 'TL', gid: '946112917' },
+          ]
+        : [{ name: 'bulanan', gid: '0' }];
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      const htmlResp = await fetch(`https://docs.google.com/spreadsheets/d/${spreadsheetId}/htmlview`, {
+        signal: controller.signal,
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CapaianBulananDashboard/1.0)' },
+        redirect: 'follow',
+      });
+      clearTimeout(timeout);
+      const html = await htmlResp.text();
+
+      const tabs: Array<{ name: string; gid: string }> = [];
+      const seen = new Set<string>();
+      const regex = /name:\s*"([^"]+)"[^}]*?gid:\s*"([^"]+)"/g;
+      let match: RegExpExecArray | null;
+      while ((match = regex.exec(html)) !== null) {
+        const name = match[1];
+        const gid = match[2];
+        if (!seen.has(name)) {
+          seen.add(name);
+          tabs.push({ name, gid });
+        }
+      }
+
+      const resolved = tabs.length > 0 ? tabs : defaultTabsForKnownSheet;
+      tabsCache.set(spreadsheetId, { tabs: resolved, cachedAt: Date.now() });
+      res.json({ ok: true, tabs: resolved });
+    } catch {
+      res.json({ ok: true, tabs: defaultTabsForKnownSheet });
+    }
+  });
+
   app.get('/api/sheets/fetch', async (req: Request, res: Response) => {
     const rawId = String(req.query.spreadsheetId || '1H0uxbH8DZTm0qSAiOpkTxY-OgwInF3RrR9wtZNPn_ds').trim();
     const sheetName = String(req.query.sheetName || 'bulanan').trim();
+    const gid = req.query.gid ? String(req.query.gid).trim() : '';
     const spreadsheetId = rawId.replace(/[^a-zA-Z0-9-_]/g, '');
 
     if (!spreadsheetId) {
@@ -211,8 +271,9 @@ async function startServer() {
       return;
     }
 
-    const gvizJsonUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheetName)}`;
-    const gvizCsvUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}`;
+    const sheetParam = gid ? `gid=${encodeURIComponent(gid)}` : `sheet=${encodeURIComponent(sheetName)}`;
+    const gvizJsonUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:json&${sheetParam}`;
+    const gvizCsvUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv&${sheetParam}`;
 
     try {
       const controller = new AbortController();
